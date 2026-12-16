@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Seni Seviyorum – I Love You</title>
+<meta name="theme-color" content="#000000">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,400&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+  html,body{margin:0;height:100%;background:#000;overflow:hidden;-webkit-user-select:none;user-select:none}
+  canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
+  .hud{position:fixed;left:16px;top:max(16px,env(safe-area-inset-top));font:600 22px/1.1 "JetBrains Mono",monospace;color:#fff;pointer-events:none}
+  .hud small{display:block;font:400 10px/1.6 "JetBrains Mono",monospace;color:#888;letter-spacing:.08em;text-transform:uppercase}
+  .hud .sub{margin-top:10px;font-size:16px}
+  .hud span.dim{color:#555;font-weight:400;font-size:11px;margin-left:6px}
+  .bar{position:fixed;left:0;right:0;bottom:max(10px,env(safe-area-inset-bottom));display:flex;gap:14px;justify-content:center;align-items:center;font:400 11px "JetBrains Mono",monospace;color:#555;pointer-events:none}
+  .bar i{display:inline-block;width:6px;height:6px;border-radius:50%;background:#333;margin-right:5px;vertical-align:1px;transition:.4s}
+  .bar b{font-weight:400;transition:color .4s}
+  .bar b.on{color:#ddd}.bar b.on i{background:var(--c)}
+  .bar .t{position:absolute;right:16px;color:#444}
+  .quote{position:fixed;left:0;right:0;bottom:12%;text-align:center;font:italic 400 clamp(15px,2.4vw,22px)/1.5 "Cormorant Garamond",Georgia,serif;color:#e8d6dc;opacity:0;transition:opacity 1.2s;pointer-events:none;padding:0 20px}
+  .hint{position:fixed;right:16px;top:max(18px,env(safe-area-inset-top));font:400 10px "JetBrains Mono",monospace;color:#444;pointer-events:none}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div class="hud">
+  <small>i love you</small><span id="count">0</span><span class="dim">/ 22,186</span>
+  <div class="sub"><small>languages</small><span id="langs">0</span><span class="dim" id="langsTot"></span></div>
+</div>
+<div class="hint">dokun: baştan</div>
+<div class="quote" id="quote">Love has no language,<br>yet every language knows how to express it.</div>
+<div class="bar">
+  <b id="p0" style="--c:#ff5fa8"><i></i>bud</b>
+  <b id="p1" style="--c:#4dd07a"><i></i>stem</b>
+  <b id="p2" style="--c:#ff5fa8"><i></i>bloom</b>
+  <b id="p3" style="--c:#e8d6dc"><i></i>quote</b>
+  <span class="t" id="clock">00:00</span>
+</div>
+<script>
+const LOVE = [
+["English","I love you"],["Turkish","Seni seviyorum"],["Azerbaijani","Səni sevirəm"],["Turkmen","Men seni söýýärin"],
+["Uzbek","Men seni sevaman"],["Kazakh","Мен сені сүйемін"],["Kyrgyz","Мен сени сүйөм"],["Tatar","Мин сине яратам"],
+["Bashkir","Мин һине яратам"],["French","Je t'aime"],["Spanish","Te quiero"],["Portuguese","Eu te amo"],["Italian","Ti amo"],
+["German","Ich liebe dich"],["Dutch","Ik hou van jou"],["Afrikaans","Ek is lief vir jou"],["Swedish","Jag älskar dig"],
+["Norwegian","Jeg elsker deg"],["Danish","Jeg elsker dig"],["Icelandic","Ég elska þig"],["Faroese","Eg elski teg"],
+["Finnish","Minä rakastan sinua"],["Estonian","Ma armastan sind"],["Latvian","Es tevi mīlu"],["Lithuanian","Aš tave myliu"],
+["Polish","Kocham cię"],["Czech","Miluji tě"],["Slovak","Ľúbim ťa"],["Hungarian","Szeretlek"],["Romanian","Te iubesc"],
+["Bulgarian","Обичам те"],["Russian","Я тебя люблю"],["Ukrainian","Я тебе кохаю"],["Belarusian","Я цябе кахаю"],
+["Serbian","Волим те"],["Croatian","Volim te"],["Slovenian","Ljubim te"],["Macedonian","Те сакам"],["Albanian","Të dua"],
+["Greek","Σ' αγαπώ"],["Armenian","Ես քեզ սիրում եմ"],["Georgian","მიყვარხარ"],["Arabic","أحبك"],["Persian","دوستت دارم"],
+["Urdu","میں تم سے محبت کرتا ہوں"],["Hebrew","אני אוהב אותך"],["Yiddish","איך האב דיך ליב"],["Kurdish","Ez te hez dikim"],
+["Pashto","زه تا سره مینه لرم"],["Tajik","Ман туро дӯст медорам"],["Uyghur","مەن سىزنى ياخشى كۆرىمەن"],
+["Hindi","मैं तुमसे प्यार करता हूँ"],["Bengali","আমি তোমাকে ভালোবাসি"],["Assamese","মই তোমাক ভাল পাওঁ"],
+["Punjabi","ਮੈਂ ਤੈਨੂੰ ਪਿਆਰ ਕਰਦਾ ਹਾਂ"],["Gujarati","હું તને પ્રેમ કરું છું"],["Marathi","मी तुझ्यावर प्रेम करतो"],
+["Odia","ମୁଁ ତୁମକୁ ଭଲ ପାଏ"],["Tamil","நான் உன்னை காதலிக்கிறேன்"],["Telugu","నేను నిన్ను ప్రేమిస్తున్నాను"],
+["Kannada","ನಾನು ನಿನ್ನನ್ನು ಪ್ರೀತಿಸುತ್ತೇನೆ"],["Malayalam","ഞാൻ നിന്നെ സ്നേഹിക്കുന്നു"],["Sinhala","මම ඔයාට ආදරෙයි"],
+["Nepali","म तिमीलाई माया गर्छु"],["Sanskrit","अहं त्वयि स्निह्यामि"],["Sindhi","مان توسان پيار ڪريان ٿو"],
+["Chinese","我爱你"],["Cantonese","我愛你"],["Japanese","愛してる"],["Korean","사랑해"],["Mongolian","Би чамд хайртай"],
+["Tibetan","ང་ཁྱེད་རང་ལ་དགའ།"],["Vietnamese","Anh yêu em"],["Thai","ฉันรักคุณ"],["Lao","ຂ້ອຍຮັກເຈົ້າ"],["Khmer","ខ្ញុំស្រលាញ់អ្នក"],
+["Burmese","ငါချစ်တယ်"],["Indonesian","Aku cinta kamu"],["Malay","Saya cintakan awak"],["Filipino","Mahal kita"],
+["Cebuano","Gihigugma tika"],["Javanese","Aku tresna marang kowe"],["Sundanese","Abdi bogoh ka anjeun"],
+["Hawaiian","Aloha au iā ʻoe"],["Māori","Aroha ahau ki a koe"],["Samoan","Ou te alofa ia te oe"],["Tongan","ʻOku ou ʻofa ʻiate koe"],
+["Fijian","Au domoni iko"],["Tok Pisin","Mi laikim yu tumas"],["Swahili","Nakupenda"],["Zulu","Ngiyakuthanda"],
+["Xhosa","Ndiyakuthanda"],["Yoruba","Mo nífẹ̀ẹ́ rẹ"],["Igbo","A hụrụ m gị n'anya"],["Hausa","Ina son ki"],["Amharic","እወድሃለሁ"],
+["Somali","Waan ku jeclahay"],["Oromo","Sin jaalladha"],["Malagasy","Tiako ianao"],["Shona","Ndinokuda"],
+["Kinyarwanda","Ndagukunda"],["Luganda","Nkwagala"],["Lingala","Nalingi yo"],["Sesotho","Kea u rata"],["Tswana","Ke a go rata"],
+["Wolof","Dama la nob"],["Irish","Is breá liom thú"],["Scottish Gaelic","Tha gaol agam ort"],["Welsh","Rwy'n dy garu di"],
+["Breton","Da garout a ran"],["Basque","Maite zaitut"],["Catalan","T'estimo"],["Galician","Quérote"],["Occitan","T'aimi"],
+["Romansh","Jau t'am"],["Corsican","Ti tengu caru"],["Latin","Te amo"],["Esperanto","Mi amas vin"],
+["Luxembourgish","Ech hunn dech gär"],["Frisian","Ik hâld fan dy"],["Maltese","Inħobbok"],["Haitian Creole","Mwen renmen ou"],
+["Quechua","Munakuyki"],["Guarani","Rohayhu"],["Aymara","Munsmawa"],["Nahuatl","Nimitztlazohtla"],["Cherokee","ᎬᎨᏳᎢ"],
+["Inuktitut","ᓇᒡᓕᒋᕙᒋᑦ"],["Northern Sami","Mun ráhkistan du"],["Chechen","Со хьо еза"]
+];
+const TOTAL = 22186, LOOP = 27;
+document.getElementById('langsTot').textContent = '/ ' + LOVE.length;
+
+const cv = document.getElementById('c'), ctx = cv.getContext('2d');
+let W, H, DPR;
+function resize(){ DPR = Math.min(devicePixelRatio||1, 2); W = innerWidth; H = innerHeight;
+  cv.width = W*DPR; cv.height = H*DPR; ctx.setTransform(DPR,0,0,DPR,0,0); }
+addEventListener('resize', resize); resize();
+
+const rnd = (a=1,b) => b===undefined ? Math.random()*a : a+Math.random()*(b-a);
+const clamp = (x,a=0,b=1) => Math.max(a,Math.min(b,x));
+const lerp = (a,b,t) => a+(b-a)*t;
+const ease = t => (t=clamp(t), t<.5 ? 4*t*t*t : 1-Math.pow(-2*t+2,3)/2);
+const seg = (t,a,b) => clamp((t-a)/(b-a));
+
+// ---------- rose geometry: petals made of points + small text ----------
+const LAYERS = [ // n petals, length, closed elevation, open elevation, phase
+  {n:3, len:.55, c:1.45, o:1.05, ph:0},
+  {n:4, len:.75, c:1.40, o:.85, ph:.4},
+  {n:5, len:.95, c:1.35, o:.62, ph:.9},
+  {n:5, len:1.12, c:1.30, o:.40, ph:.25},
+  {n:6, len:1.28, c:1.25, o:.18, ph:.7},
+  {n:7, len:1.42, c:1.20, o:-.02, ph:.1},
+];
+const pts = [];
+const isMobile = Math.min(innerWidth, innerHeight) < 600;
+const PER_PETAL = isMobile ? 320 : 460;
+LAYERS.forEach((L,li)=>{
+  for(let i=0;i<L.n;i++){
+    const th = (i/L.n + L.ph/L.n)*Math.PI*2 + li*.37;
+    for(let k=0;k<PER_PETAL;k++){
+      const u = Math.sqrt(Math.random()), v = rnd(-1,1);
+      pts.push({kind:0, li, th, u, v, len:L.len, c:L.c, o:L.o,
+        txt: Math.random()<.035 ? LOVE[(Math.random()*LOVE.length)|0][1] : null,
+        sx: rnd(-1,1)>0 ? rnd(-9,-4) : rnd(4,9), delay: rnd(0,.55), x:0,y:0,z:0});
+    }
+  }
+});
+// stem + leaves
+for(let k=0;k<(isMobile?700:1100);k++){
+  const s = Math.random(), a = rnd(0,Math.PI*2), r = .045;
+  pts.push({kind:1, s, a, r, txt: Math.random()<.04 ? LOVE[(Math.random()*LOVE.length)|0][1] : null,
+    sx: rnd(-1,1)>0 ? rnd(-9,-4) : rnd(4,9), delay: rnd(0,.5)});
+}
+[[.42,1],[.62,-1]].forEach(([at,side])=>{
+  for(let k=0;k<(isMobile?260:420);k++){
+    const u=Math.sqrt(Math.random()), v=rnd(-1,1);
+    pts.push({kind:2, at, side, u, v, txt:null, sx: rnd(-1,1)>0 ? rnd(-9,-4) : rnd(4,9), delay: rnd(.1,.6)});
+  }
+});
+
+function place(p, bloom){
+  if(p.kind===0){
+    const el = lerp(p.c, p.o, bloom), ce=Math.cos(el), se=Math.sin(el);
+    const dx=Math.cos(p.th), dz=Math.sin(p.th);
+    const r = p.len*p.u*(.55+.45*bloom);
+    const w = Math.sin(Math.PI*Math.pow(p.u,.8))*.55*p.len*(.6+.4*bloom)*p.v;
+    const cup = (1-Math.abs(p.v))*.0 + p.v*p.v*.22*p.len*(1-.5*bloom); // edges curl up/in
+    const curl = Math.pow(p.u,3)*.25*bloom*p.len;                   // tips roll outward
+    // petal direction, side, normal(in)
+    let x = dx*ce*r - dz*w, y = se*r + cup + 0.0, z = dz*ce*r + dx*w;
+    x += dx*curl; z += dz*curl; y -= curl*.6;
+    x -= dx*cup*.6; z -= dz*cup*.6;
+    p.x=x; p.y=y-.15; p.z=z;
+  } else if(p.kind===1){
+    const y = -.2 - p.s*3.4, bend = Math.sin(p.s*2.2)*.14;
+    p.x = bend + Math.cos(p.a)*p.r; p.y=y; p.z=Math.sin(p.a)*p.r;
+  } else {
+    const y0 = -.2 - p.at*3.4, bend = Math.sin(p.at*2.2)*.14;
+    const L=.75, r=p.u*L, w=Math.sin(Math.PI*p.u)*.2*p.v;
+    p.x = bend + p.side*r*.9; p.y = y0 + r*.55 - r*r*.35 + w*.3; p.z = w;
+  }
+}
+
+// ---------- camera ----------
+function project(p, cam){
+  let x=p.x-cam.tx, y=p.y-cam.ty, z=p.z-cam.tz;
+  const cy=Math.cos(cam.yaw), sy=Math.sin(cam.yaw);
+  let x1 = x*cy - z*sy, z1 = x*sy + z*cy;
+  const cp=Math.cos(cam.pitch), sp=Math.sin(cam.pitch);
+  let y1 = y*cp - z1*sp, z2 = y*sp + z1*cp;
+  const depth = cam.dist - z2;
+  if(depth < .05) return null;
+  const f = Math.min(W,H)*cam.fov/depth;
+  return {x: W/2 + x1*f + cam.ox, y: H/2 - y1*f + cam.oy, f, depth};
+}
+
+// ---------- word wall (zoom part) ----------
+const wall = [];
+(function(){
+  const rows=11, per=6;
+  for(let r=0;r<rows;r++) for(let c=0;c<per;c++){
+    wall.push({r, c, t: LOVE[(r*per+c*7+3)%LOVE.length][1], off: rnd(0,1)});
+  }
+})();
+
+function drawWall(t, alpha, zoom, focus){
+  if(alpha<=0) return;
+  const base = Math.min(W,H)*.085*zoom;
+  ctx.save();
+  ctx.globalAlpha = alpha*(1-.75*focus);
+  ctx.translate(W/2, H/2);
+  ctx.rotate(-.12 + Math.sin(t*.3)*.03);
+  ctx.textBaseline='middle';
+  ctx.font = `500 ${base}px "Cormorant Garamond", Georgia, serif`;
+  const rowH = base*1.25, rows = 11;
+  for(const w of wall){
+    const y = (w.r - rows/2 + .5)*rowH;
+    const width = base*5.4;
+    const drift = ((t*base*.35*(w.r%2?1:-1)) % width);
+    const x = (w.c - 3)*width + drift + (w.r%2)*width*.5;
+    ctx.fillStyle = `rgba(150,215,170,${.55+.45*Math.sin(w.off*6+t)})`;
+    ctx.fillText(w.t, x - width/2, y);
+  }
+  ctx.restore();
+}
+
+function drawFocus(text, k, sub){
+  // k: 0..1 life of this focus word; grows from far to filling the screen
+  if(k<=0||k>=1) return;
+  const grow = ease(seg(k,0,.55));
+  const out = seg(k,.78,1);
+  ctx.font = `600 100px "Cormorant Garamond", Georgia, serif`;
+  const fit = Math.min(100*W*.9/ctx.measureText(text).width, H*.25);
+  // starts tiny, zooms up to fill the screen, then keeps zooming and flies past the viewer
+  const size = lerp(fit*.08, fit, grow) * (1 + Math.pow(out,2)*7);
+  const a = clamp(seg(k,0,.12)) * (1-out);
+  ctx.save();
+  ctx.globalAlpha = a;
+  ctx.textAlign='center'; ctx.textBaseline='middle';
+  ctx.font = `600 ${size}px "Cormorant Garamond", Georgia, serif`;
+  ctx.shadowColor = 'rgba(255,80,160,.95)'; ctx.shadowBlur = size*.35;
+  ctx.fillStyle = '#ffd1e6';
+  ctx.fillText(text, W/2, H/2);
+  ctx.shadowBlur = size*.08; ctx.fillStyle = '#fff';
+  ctx.fillText(text, W/2, H/2);
+  ctx.shadowBlur=0;
+  ctx.globalAlpha = a*clamp(seg(k,.2,.4));
+  ctx.font = `400 ${Math.max(11,size*.14)}px "JetBrains Mono", monospace`;
+  ctx.fillStyle = '#ff7fb8';
+  ctx.fillText(sub, W/2, H/2 + size*.72);
+  ctx.restore();
+}
+
+// ---------- main loop ----------
+let start = performance.now();
+addEventListener('pointerdown', ()=> start = performance.now());
+const $ = id => document.getElementById(id);
+const fmt = n => n.toLocaleString('en-US');
+const phaseEls=[$('p0'),$('p1'),$('p2'),$('p3')];
+
+function frame(now){
+  const t = ((now-start)/1000) % LOOP;
+
+  // timeline
+  const form = ease(seg(t,0,4.5));                  // text streaks fly into the bud
+  const bloom = ease(seg(t,4.5,10)) * (1-ease(seg(t,25.6,27)));
+  const zoomIn = ease(seg(t,10,12.2));              // dive into petals
+  const zoomOut = ease(seg(t,19.2,21.5));
+  const inside = zoomIn*(1-zoomOut);
+  const pull = ease(seg(t,21.5,24.5));              // reveal whole flower + stem
+
+  const cam = {
+    tx:0, tz:0,
+    ty: lerp(lerp(-.9,.0,ease(seg(t,6,10))), -1.55, pull),
+    yaw: t*.32,
+    pitch: lerp(lerp(.08,.45,ease(seg(t,5,10))), .22, pull) ,
+    dist: lerp(lerp(lerp(6.2,3.6,ease(seg(t,4,10))), .55, inside), 9.5, pull),
+    fov: 1.05, ox:0, oy:0
+  };
+
+  ctx.globalCompositeOperation='source-over';
+  ctx.fillStyle = '#000'; ctx.fillRect(0,0,W,H);
+
+  // glitch scanlines during formation and at end
+  const glitch = (1-form) + seg(t,26.2,27);
+  if(glitch>0.02){
+    for(let i=0;i<70*glitch;i++){
+      const y=rnd(H), w=rnd(20,W*.6);
+      ctx.fillStyle = Math.random()<.2 ? `rgba(80,230,140,${.5*glitch})` : `rgba(255,70,190,${.45*glitch})`;
+      ctx.fillRect(rnd(-50,W), y, w, rnd(1,3));
+    }
+  }
+
+  ctx.globalCompositeOperation='lighter';
+  const roseAlpha = 1 - .85*inside;
+  ctx.font = '400 9px "Cormorant Garamond", Georgia, serif';
+  for(const p of pts){
+    place(p, bloom);
+    const k = ease(seg(form, p.delay, p.delay+.45));
+    // streak start: same row, far left/right
+    const P = k>=1 ? p : {x: p.x + p.sx*(1-k), y: p.y + (Math.random()-.5)*.02*(1-k), z: p.z};
+    const q = project(P, cam);
+    if(!q || q.x<-50||q.x>W+50||q.y<-50||q.y>H+50) continue;
+    const near = clamp(1.6/q.depth);
+    let a = roseAlpha * (.35 + .6*near) * (k<1 ? .5+.5*k : 1);
+    if(p.kind===0){
+      const shade = .6 + .4*p.u;
+      ctx.fillStyle = `rgba(${235*shade|0},${70*shade|0},${140*shade|0},${a})`;
+    } else ctx.fillStyle = `rgba(70,210,110,${a})`;
+    if(k<1){ const len = (1-k)*40; ctx.fillRect(q.x - (p.sx>0?0:len), q.y, len+1.2, 1.2); }
+    else if(p.txt && q.f>40){
+      const fs = clamp(q.f*.035, 5, 64);
+      if(fs>7){ ctx.font = `400 ${fs}px "Cormorant Garamond", Georgia, serif`; ctx.fillText(p.txt, q.x, q.y); }
+      else ctx.fillRect(q.x,q.y,1.4,1.4);
+    } else {
+      const s = clamp(q.f*.009, 1, 5);
+      ctx.fillRect(q.x, q.y, s, s);
+    }
+  }
+  ctx.globalCompositeOperation='source-over';
+
+  // zoom part: word wall + the two highlighted phrases zooming toward the viewer
+  const wallA = clamp(seg(t,11,12.2)) * (1-clamp(seg(t,18.8,20)));
+  const fILY = seg(t,12.6,15.8), fSS = seg(t,15.6,18.9);
+  const focusAmt = Math.max(Math.sin(Math.PI*fILY), Math.sin(Math.PI*fSS))*.9;
+  drawWall(t, wallA, 1 + seg(t,11,20)*.9, focusAmt);
+  drawFocus('I love you', fILY, 'ENGLISH');
+  drawFocus('Seni seviyorum', fSS, 'TÜRKÇE');
+
+  // vignette
+  const g = ctx.createRadialGradient(W/2,H/2,Math.min(W,H)*.3,W/2,H/2,Math.max(W,H)*.75);
+  g.addColorStop(0,'rgba(0,0,0,0)'); g.addColorStop(1,'rgba(0,0,0,.75)');
+  ctx.fillStyle=g; ctx.fillRect(0,0,W,H);
+
+  // HUD
+  const cnt = Math.round(TOTAL*ease(seg(t,.2,9)));
+  $('count').textContent = fmt(cnt);
+  $('langs').textContent = Math.round(LOVE.length*ease(seg(t,.2,6)));
+  $('quote').style.opacity = (t>22.5 && t<26) ? 1 : 0;
+  const ph = t<3 ? 0 : t<5 ? 1 : t<22.5 ? 2 : 3;
+  phaseEls.forEach((e,i)=>e.classList.toggle('on', i<=ph));
+  const s = Math.floor(t); $('clock').textContent = '00:'+String(s).padStart(2,'0');
+
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
